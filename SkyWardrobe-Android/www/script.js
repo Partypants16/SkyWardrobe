@@ -40,16 +40,7 @@ const elements = {
   cityId:                document.getElementById("cityId"),
   stationType:           document.getElementById("stationType"),
   base:                  document.getElementById("base"),
-  outfitTop:             document.getElementById("outfitTop"),
-  outfitTopDesc:         document.getElementById("outfitTopDesc"),
-  outfitBottom:          document.getElementById("outfitBottom"),
-  outfitBottomDesc:      document.getElementById("outfitBottomDesc"),
-  outfitOuterwear:       document.getElementById("outfitOuterwear"),
-  outfitOuterwearDesc:   document.getElementById("outfitOuterwearDesc"),
-  outfitFootwear:        document.getElementById("outfitFootwear"),
-  outfitFootwearDesc:    document.getElementById("outfitFootwearDesc"),
-  outfitAccessory:       document.getElementById("outfitAccessory"),
-  outfitAccessoryDesc:   document.getElementById("outfitAccessoryDesc"),
+  outfitShuffle:         document.getElementById("outfit-shuffle"),
   status:                document.getElementById("status"),
   lastUpdated:           document.getElementById("lastUpdated"),
   // Rain wardrobe
@@ -314,74 +305,6 @@ function hasExpandedWeatherFields(w) {
   );
 }
 
-// ── Local (offline-capable) wardrobe engine ───────────────────────────────────
-// Unlike the web app (which asks a server-side SQLite database), this app
-// picks an outfit from a bundled JSON file entirely on-device — kept exactly
-// as before; only how weather DATA arrives has changed.
-async function generateOutfitClient(weather) {
-  try {
-    const response = await fetch("clothing_items.json");
-    if (!response.ok) {
-      throw new Error("Failed to load local clothing database.");
-    }
-    const clothingItems = await response.json();
-
-    const temp = weather.temp ?? 15;
-    const description = (weather.description || "").toLowerCase();
-    const mainCondition = (weather.main || "").toLowerCase();
-
-    const raining = description.includes("rain") ||
-                    description.includes("drizzle") ||
-                    description.includes("shower") ||
-                    description.includes("storm") ||
-                    description.includes("thunder") ||
-                    mainCondition.includes("rain") ||
-                    mainCondition.includes("drizzle") ||
-                    mainCondition.includes("thunderstorm");
-
-    const windy = (weather.wind_speed ?? 0) > 8;
-    const humid = (weather.humidity ?? 0) > 70;
-
-    const categories = ["top", "bottom", "outerwear", "footwear", "accessory"];
-    const outfit = {};
-
-    for (const category of categories) {
-      const candidates = clothingItems.filter((item) => {
-        if (item.category !== category) return false;
-        if (item.min_temp !== null && item.min_temp !== undefined && temp < item.min_temp) return false;
-        if (item.max_temp !== null && item.max_temp !== undefined && temp > item.max_temp) return false;
-        if (raining && item.rain_suitable === 0) return false;
-        if (windy && item.wind_suitable === 0) return false;
-        if (humid && item.humidity_suitable === 0) return false;
-        return true;
-      });
-
-      if (candidates.length > 0) {
-        candidates.sort((a, b) => {
-          const scoreA = (raining ? (a.rain_preferred || 0) : 0) + (windy ? (a.wind_preferred || 0) : 0);
-          const scoreB = (raining ? (b.rain_preferred || 0) : 0) + (windy ? (b.wind_preferred || 0) : 0);
-          if (scoreB !== scoreA) return scoreB - scoreA;
-          return Math.random() - 0.5;
-        });
-
-        outfit[category] = {
-          name: candidates[0].name,
-          description: candidates[0].description || "No description provided."
-        };
-      } else {
-        outfit[category] = {
-          name: `No suitable ${category}`,
-          description: "No matching items in local clothing list."
-        };
-      }
-    }
-    return outfit;
-  } catch (err) {
-    console.error("Local outfit recommendation failed:", err.message);
-    return {};
-  }
-}
-
 // ── Storage ──────────────────────────────────────────────────────────────────
 function saveWeatherData(data) {
   dashboardState.weather     = normalizeWeatherData(data);
@@ -495,18 +418,10 @@ async function renderDashboard() {
   elements.stationType.textContent   = weather.sys?.type ?? "--";
   elements.base.textContent          = weather.base || "--";
 
-  // Outfit items (local, on-device recommendation engine)
-  const outfit = await generateOutfitClient(weather);
-  const renderItem = (cat, nameEl, descEl) => {
-    const item = outfit[cat] || {};
-    nameEl.textContent = item.name || `No suitable ${cat}`;
-    descEl.textContent = item.description || "No matching items in local clothing list.";
-  };
-  renderItem("top",       elements.outfitTop,      elements.outfitTopDesc);
-  renderItem("bottom",    elements.outfitBottom,    elements.outfitBottomDesc);
-  renderItem("outerwear", elements.outfitOuterwear, elements.outfitOuterwearDesc);
-  renderItem("footwear",  elements.outfitFootwear,  elements.outfitFootwearDesc);
-  renderItem("accessory", elements.outfitAccessory, elements.outfitAccessoryDesc);
+  // Outfit: planned on the device by OutfitEngine from the bundled wardrobe
+  // (www/data/wardrobe-catalog.js), first from the current weather, then for
+  // the whole day once the forecast is in, and again for "Another look".
+  if (!renderOutfitLocally()) window.OutfitComponent?.setMessage("Checking the forecast…");
 
   if (iconUrl) {
     elements.weatherIcon.src    = iconUrl;
@@ -528,6 +443,33 @@ async function renderDashboard() {
   }
 }
 
+// ── Outfit ────────────────────────────────────────────────────────────────────
+// The same OutfitEngine as the web app's server and page, run on the device.
+// The day and look number seed its choices, so the outfit stays put all day.
+let _outfitLook = 0;
+
+function renderOutfitLocally() {
+  const engine  = window.OutfitEngine;
+  const catalog = window.WardrobeCatalog;
+  const weather = dashboardState.weather;
+  if (!engine || !catalog || !weather) return false;
+  const plan = engine.planOutfit({
+    items:    catalog.items,
+    current:  weather,
+    forecast: dashboardState.forecast,
+    look:     _outfitLook
+  });
+  if (!plan) return false;
+  window.OutfitComponent?.render(plan);
+  if (elements.outfitShuffle) elements.outfitShuffle.hidden = false;
+  return true;
+}
+
+elements.outfitShuffle?.addEventListener("click", () => {
+  _outfitLook += 1;
+  renderOutfitLocally();
+});
+
 // ── Rain feature rendering ────────────────────────────────────────────────────
 let _radarInitialized = false;
 let _graphInitialized = false;
@@ -542,6 +484,9 @@ function renderRainFeatures(forecast, currentWeather) {
   const list = forecast.list;
   const tz   = forecast.city?.timezone || currentWeather?.timezone || 0;
   const RS   = window.RainService;
+
+  // Now that the forecast is in, plan the whole day's outfit.
+  renderOutfitLocally();
 
   // ── Next rain card ────────────────────────────────────────────────────────
   const nextRain    = RS.findNextRainEvent(list);
@@ -657,12 +602,8 @@ function renderError(message) {
   elements.stationType.textContent   = "--";
   elements.base.textContent          = "--";
 
-  const clearItem = (n, d) => { n.textContent = "--"; d.textContent = ""; };
-  clearItem(elements.outfitTop,      elements.outfitTopDesc);
-  clearItem(elements.outfitBottom,   elements.outfitBottomDesc);
-  clearItem(elements.outfitOuterwear,elements.outfitOuterwearDesc);
-  clearItem(elements.outfitFootwear, elements.outfitFootwearDesc);
-  clearItem(elements.outfitAccessory,elements.outfitAccessoryDesc);
+  window.OutfitComponent?.setMessage("No outfit without the weather. Try Refresh.");
+  if (elements.outfitShuffle) elements.outfitShuffle.hidden = true;
   elements.weatherIcon.hidden = true;
 
   if (elements.rainWardrobeNote) elements.rainWardrobeNote.hidden = true;
@@ -787,6 +728,7 @@ function hideSearchResults() {
 
 async function selectLocation(lat, lon, name) {
   dashboardState.location = { lat, lon, name, usingGPS: false };
+  dashboardState.forecast = null; // the old place's forecast must not plan the new place's outfit
   if (elements.citySearch) elements.citySearch.value = name || "";
   hideSearchResults();
   if (elements.gpsButton) elements.gpsButton.classList.remove("gps-active");
@@ -807,6 +749,7 @@ function requestGPSLocation() {
       const lat  = position.coords.latitude;
       const lon  = position.coords.longitude;
       dashboardState.location = { lat, lon, name: null, usingGPS: true };
+      dashboardState.forecast = null;
       elements.gpsButton.textContent = "📍";
       elements.gpsButton.classList.add("gps-active");
       if (elements.citySearch) elements.citySearch.value = "";

@@ -7,7 +7,7 @@ SkyWardrobe Android is a Capacitor-wrapped mobile build of SkyWardrobe. It share
 This app has **no Express server and no SQLite database**. Concretely:
 
 * **Weather / forecast / geocoding** are fetched **directly from OpenWeatherMap** using a key baked into the app bundle at build time (see [Security tradeoff](#security-tradeoff-read-this) below). RainViewer (radar) needs no key and is called directly too, same as the web app.
-* **Wardrobe recommendations** are picked entirely on-device from the bundled `www/clothing_items.json` (not the web app's SQLite database), so the app has no server dependency of any kind. Rain-aware wardrobe advice (the "Rain Advisory" note, umbrella/jacket/waterproof-shoe chips) layers on top using the same `wardrobe-rain.js` logic as the web app.
+* **Outfit of the day** is planned entirely on-device by the same `www/services/outfit-engine.js` the web app uses (on its server and its page), from the bundled 49-piece wardrobe in `www/data/wardrobe-catalog.js` (the web app keeps a copy of that list in SQLite; this app needs no database). It dresses you for the rest of the day from the forecast, draws each piece (`www/components/outfit-art.js`) and has an "Another look" button; see [the root README](../README.md#outfit-of-the-day-how-it-decides). Before 2026-12 this app picked one random match per category from `www/clothing_items.json`, now removed. Rain-aware wardrobe advice (the "Rain Advisory" note, umbrella/jacket/waterproof-shoe chips) layers on top using the same `wardrobe-rain.js` logic as the web app.
 
 An optional `SKYWARDROBE_API_BASE_URL` still exists if you ever *do* want to point this at a companion SkyWardrobe-Web server instead (e.g. for a fleet of devices sharing one server-side key) — when set, requests go through its `/weather`, `/forecast`, `/geocode` proxy instead and the local key is unused. It is not required and most setups should leave it blank.
 
@@ -51,5 +51,5 @@ npm run cap:open   # opens the project in Android Studio
 ## Provider limitations
 Same as the web app:
 * OpenWeatherMap forecast is 3-hourly — the UI never claims minute-level precision from it.
-* RainViewer nowcast (future) frames are frequently unavailable; the radar degrades gracefully to observed/past frames only.
+* RainViewer's free API serves the last 2 hours of frames and tiles only up to zoom 7 (since 2026); the radar stretches zoom-7 tiles when you zoom in further, and swaps frames only once the next one has loaded.
 * No official weather alerts and no UV index — neither is fabricated; both are simply absent.
