@@ -4,10 +4,11 @@ SkyWardrobe Web is the web-based version of the SkyWardrobe real-time weather ad
 
 ## Features
 * **Live Weather Integration**: Connects to the OpenWeatherMap API to retrieve current conditions (temperature, feels-like temperature, humidity, wind speed, gusts, cloud cover, and precipitation).
-* **SQLite Recommendation Engine**: Queries a local SQLite database to select a suitable garment from five categories: Top, Bottom, Outerwear, Footwear, and Accessory.
-* **Stylist Descriptions**: Sourced with rich, descriptive fashion copy inspired by e-commerce catalogs (FashionGen-style).
-* **Randomized Options**: Selects from matching items at random to ensure variety in recommended outfits.
-* **Resilient Fallback Mode**: Serves pre-configured mock weather values and elegant garment placeholders if the external API is offline or key configuration is missing.
+* **Outfit of the day, planned for the whole day**: dresses you for the rest of today (or tomorrow, once it's evening) from the forecast, not just this minute: a top for the warm part, a layer or jacket for the cold part, rain or wind, then bottoms, shoes and only the extras the weather calls for. Every piece says why it was picked. See [How the outfit is chosen](../README.md#outfit-of-the-day-how-it-decides).
+* **Pictures of every piece**: each garment is drawn in code as an SVG in its own colour (`www/components/outfit-art.js`), so nothing is downloaded or licensed. A catalogue item with a `photo` shows that instead.
+* **Another look**: cycles Everyday, Smart casual and Active looks. The same day and look always give the same outfit.
+* **SQLite wardrobe**: 49 garments, seeded from `www/data/wardrobe-catalog.js` into `wardrobe.db`. The server re-seeds by itself when the catalogue's version goes up.
+* **Resilient Fallback Mode**: Serves pre-configured mock weather values if the external API is offline or key configuration is missing (the outfit still works, from those values).
 
 ## Getting Started
 
@@ -26,13 +27,9 @@ OPENWEATHER_CITY=Melbourne,AU
 npm install
 ```
 
-### 4. Initialize and Seed the Database
-Create the SQLite database file (`wardrobe.db`) and seed it with a rich catalog of FashionGen-styled items:
+### 4. The wardrobe database
+Nothing to do: on start the server creates `wardrobe.db` (or upgrades an old one) from the catalogue. To reset it by hand:
 ```bash
-# Initialize database tables
-npm run init-db
-
-# Seed with standard wardrobe items
 npm run seed-db
 ```
 
@@ -45,6 +42,9 @@ Once started, navigate to `http://localhost:3000` in your web browser.
 
 ## Scripts
 * `npm run build`: Generates the client-side configuration bundle `www/config.js` with your environment variables.
-* `npm run init-db`: Creates the `clothing_items` table structure in SQLite.
-* `npm run seed-db`: Clears and repopulates the wardrobe database with 25 curated, weather-tagged items.
-* `npm test`: Runs static syntax checks on backend, frontend, and build scripts.
+* `npm run init-db`: Creates the `wardrobe_items` table in SQLite.
+* `npm run seed-db`: Clears and repopulates the wardrobe database from `www/data/wardrobe-catalog.js`.
+* `npm test`: Syntax checks plus the unit tests in `tests/` (outfit rules, radar, rain).
+
+## Adding or changing garments
+Edit `www/data/wardrobe-catalog.js` (its header explains every field), then bump `CATALOG_VERSION` so running servers re-seed. If the garment needs a drawing that doesn't exist yet, add it to `www/components/outfit-art.js`. Copy the same files to `SkyWardrobe-Docker/` (the two share `www/`, `logic.js` and the tests).

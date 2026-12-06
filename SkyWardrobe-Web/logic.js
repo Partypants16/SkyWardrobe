@@ -4,7 +4,8 @@ const path = require("path");
 const express = require("express");
 const axios = require("axios");
 const app = express();
-const { getRecommendedItem } = require("./db");
+const { getAllItems, ensureCatalog } = require("./db");
+const OutfitEngine = require("./www/services/outfit-engine.js");
 
 const OPENWEATHER_WEATHER_URL = "https://api.openweathermap.org/data/2.5/weather";
 const OPENWEATHER_FORECAST_URL = "https://api.openweathermap.org/data/2.5/forecast";
@@ -103,50 +104,51 @@ function parseForecastData(data) {
   };
 }
 
-async function generateOutfit(weatherData) {
-  const temp = weatherData.temp ?? 15;
-  const description = (weatherData.description || "").toLowerCase();
-  const mainCondition = (weatherData.main || "").toLowerCase();
+// ── Forecast cache ────────────────────────────────────────────────────────────
+// /weather needs the forecast too (to plan the day's outfit), and the page asks
+// /forecast straight after, so one OpenWeatherMap call serves both for 10 min.
+const FORECAST_TTL_MS = 10 * 60 * 1000;
+const forecastCache = new Map();
 
-  const raining = description.includes("rain") ||
-                  description.includes("drizzle") ||
-                  description.includes("shower") ||
-                  description.includes("storm") ||
-                  description.includes("thunder") ||
-                  mainCondition.includes("rain") ||
-                  mainCondition.includes("drizzle") ||
-                  mainCondition.includes("thunderstorm");
+function locationKey(query) {
+  if (query.lat && query.lon) return `${Number(query.lat).toFixed(2)},${Number(query.lon).toFixed(2)}`;
+  return String(query.q || DEFAULT_CITY).toLowerCase();
+}
 
-  const windy = (weatherData.wind_speed ?? 0) > 8;
-  const humid = (weatherData.humidity ?? 0) > 70;
+async function getForecast(query) {
+  const key = locationKey(query);
+  const hit = forecastCache.get(key);
+  if (hit && Date.now() - hit.at < FORECAST_TTL_MS) return hit.data;
 
-  const categories = ["top", "bottom", "outerwear", "footwear", "accessory"];
-  const outfit = {};
-
-  for (const category of categories) {
-    try {
-      const item = await getRecommendedItem(category, temp, raining, windy, humid);
-      if (item) {
-        outfit[category] = {
-          name: item.name,
-          description: item.description || "No description provided."
-        };
-      } else {
-        outfit[category] = {
-          name: `No suitable ${category}`,
-          description: "Populate your database with matching items to see recommendations."
-        };
-      }
-    } catch (err) {
-      console.error(`Database query failed for ${category}:`, err.message);
-      outfit[category] = {
-        name: `Default ${category}`,
-        description: "Failed to load item from database."
-      };
-    }
+  if (!process.env.OPENWEATHER_KEY) {
+    throw new Error("OPENWEATHER_KEY environment variable is not defined");
   }
+  const params = { appid: process.env.OPENWEATHER_KEY, units: "metric", cnt: 40 };
+  if (query.lat && query.lon) {
+    params.lat = query.lat;
+    params.lon = query.lon;
+  } else {
+    params.q = query.q || DEFAULT_CITY;
+  }
+  const response = await axios.get(OPENWEATHER_FORECAST_URL, { params });
+  const data = parseForecastData(response.data);
+  forecastCache.set(key, { at: Date.now(), data });
+  if (forecastCache.size > 50) forecastCache.delete(forecastCache.keys().next().value);
+  return data;
+}
 
-  return outfit;
+/**
+ * The day's outfit, from the shared OutfitEngine (www/services/outfit-engine.js),
+ * the wardrobe in SQLite, the current weather and (if it can be had) the forecast.
+ */
+async function generateOutfit(weatherData, forecast) {
+  try {
+    const items = await getAllItems();
+    return OutfitEngine.planOutfit({ items, current: weatherData, forecast }) || null;
+  } catch (err) {
+    console.error("Outfit planning failed:", err.message);
+    return null;
+  }
 }
 
 // ── /weather ──────────────────────────────────────────────────────────────────
@@ -170,9 +172,15 @@ app.get("/weather", async (req, res) => {
       params.q = req.query.q || DEFAULT_CITY;
     }
 
-    const response = await axios.get(OPENWEATHER_WEATHER_URL, { params });
+    const [response, forecast] = await Promise.all([
+      axios.get(OPENWEATHER_WEATHER_URL, { params }),
+      getForecast(req.query).catch((err) => {
+        console.error("Forecast for the outfit failed:", err.message);
+        return null;
+      })
+    ]);
     const weatherData = parseWeatherData(response.data);
-    const outfit = await generateOutfit(weatherData);
+    const outfit = await generateOutfit(weatherData, forecast);
 
     res.json({ ...weatherData, outfit });
   } catch (err) {
@@ -194,7 +202,7 @@ app.get("/weather", async (req, res) => {
       icon: "01d"
     };
 
-    const outfit = await generateOutfit(weatherData);
+    const outfit = await generateOutfit({ ...weatherData, mock: true }, null);
     // `mock: true` tells the client this is NOT live data, so it can be shown
     // honestly rather than presented as a real current reading.
     res.json({ ...weatherData, outfit, mock: true });
@@ -206,25 +214,7 @@ app.get("/forecast", async (req, res) => {
   try {
     res.set("Cache-Control", "max-age=600"); // Cache 10 minutes
 
-    if (!process.env.OPENWEATHER_KEY) {
-      throw new Error("OPENWEATHER_KEY environment variable is not defined");
-    }
-
-    const params = {
-      appid: process.env.OPENWEATHER_KEY,
-      units: "metric",
-      cnt: 40
-    };
-
-    if (req.query.lat && req.query.lon) {
-      params.lat = req.query.lat;
-      params.lon = req.query.lon;
-    } else {
-      params.q = req.query.q || DEFAULT_CITY;
-    }
-
-    const response = await axios.get(OPENWEATHER_FORECAST_URL, { params });
-    res.json(parseForecastData(response.data));
+    res.json(await getForecast(req.query));
   } catch (err) {
     console.error("Forecast fetch failed:", err.message);
     res.status(500).json({ error: err.message, list: [], city: null });
@@ -261,4 +251,8 @@ app.get("/geocode", async (req, res) => {
 app.get("/health", (req, res) => res.status(200).send("OK"));
 app.get("/up", (req, res) => res.status(200).send("OK"));
 
-app.listen(PORT, "0.0.0.0", () => console.log(`Server running on port ${PORT}`));
+// Seed or upgrade the wardrobe before taking requests.
+Promise.resolve(ensureCatalog())
+  .then((seeded) => { if (seeded) console.log("Wardrobe catalogue loaded into the database."); })
+  .catch((err) => console.error("Wardrobe catalogue could not be loaded:", err.message))
+  .finally(() => app.listen(PORT, "0.0.0.0", () => console.log(`Server running on port ${PORT}`)));

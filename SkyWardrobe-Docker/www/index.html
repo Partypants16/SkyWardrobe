@@ -292,7 +292,7 @@
     /* ── Hero grid ──────────────────────────────────────────────────────────── */
     .hero-grid {
       display: grid;
-      grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
       gap: 18px;
       margin-bottom: 18px;
     }
@@ -372,46 +372,156 @@
       transition: color 0.5s ease;
     }
 
-    .outfit-container {
+    .outfit-head {
       display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin-top: 10px;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
     }
 
-    .outfit-item {
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: var(--panel-soft);
-      border-left: 4px solid var(--accent);
-      transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.5s ease;
-    }
-
-    .outfit-item:hover {
-      transform: scale(1.02);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.04);
-    }
-
-    .outfit-category {
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      color: var(--muted);
-      letter-spacing: 0.05em;
-    }
-
-    .outfit-name {
-      margin: 3px 0 2px;
-      font-size: 1rem;
+    .outfit-headline {
+      margin: 0;
+      font-size: 1.35rem;
       font-weight: 800;
+      line-height: 1.2;
       color: var(--ink);
     }
 
-    .outfit-desc {
-      margin: 0;
-      font-size: 0.82rem;
+    .outfit-stats {
+      margin: 6px 0 0;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--ink);
+      opacity: 0.85;
+    }
+
+    .outfit-look {
+      margin: 6px 0 0;
+      font-size: 0.8rem;
       color: var(--muted);
-      line-height: 1.3;
+    }
+
+    .outfit-shuffle {
+      flex-shrink: 0;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--panel-soft);
+      color: var(--ink);
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 8px 14px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .outfit-shuffle:hover { border-color: var(--accent); }
+    .outfit-shuffle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .outfit-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .outfit-card {
+      container-type: inline-size;
+      display: grid;
+      align-content: start;
+      gap: 6px;
+      padding: 10px;
+      border-radius: 12px;
+      background: var(--panel-soft);
+      border: 1px solid var(--line);
+      transition: border-color 0.2s ease, background 0.5s ease;
+    }
+
+    .outfit-card:hover { border-color: var(--accent); }
+
+    .outfit-card > svg,
+    .outfit-card > .outfit-photo {
+      display: block;
+      width: 100%;
+      max-width: 128px;
+      aspect-ratio: 1;
+      margin: 0 auto;
+      object-fit: cover;
+      border-radius: 10px;
+      background: radial-gradient(circle at 50% 45%, rgba(255,255,255,0.10), transparent 70%);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .outfit-card {
+        animation: outfit-in 0.35s ease both;
+      }
+      .outfit-card:nth-child(2) { animation-delay: 0.04s; }
+      .outfit-card:nth-child(3) { animation-delay: 0.08s; }
+      .outfit-card:nth-child(4) { animation-delay: 0.12s; }
+      .outfit-card:nth-child(5) { animation-delay: 0.16s; }
+      .outfit-card:nth-child(n+6) { animation-delay: 0.2s; }
+    }
+
+    @keyframes outfit-in {
+      from { opacity: 0; translate: 0 6px; }
+      to   { opacity: 1; translate: 0 0; }
+    }
+
+    .outfit-card header { display: grid; gap: 1px; }
+
+    .outfit-slot {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+    }
+
+    .outfit-name {
+      margin: 0;
+      font-size: 0.92rem;
+      font-weight: 800;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+
+    .outfit-why {
+      margin: 0;
+      font-size: 0.8rem;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .outfit-skip {
+      margin: 12px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .outfit-tips {
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 6px;
+    }
+
+    .outfit-tips li {
+      font-size: 0.85rem;
+      line-height: 1.4;
+      color: var(--ink);
+      padding: 8px 10px 8px 30px;
+      border-radius: 10px;
+      background: var(--panel-soft);
+      position: relative;
+    }
+
+    .outfit-tips li::before {
+      content: "💡";
+      position: absolute;
+      left: 9px;
+      top: 7px;
+      font-size: 0.85rem;
     }
 
     /* Rain wardrobe note */
@@ -1097,13 +1207,17 @@
   <script src="services/rain-service.js" defer></script>
   <script src="services/wardrobe-rain.js" defer></script>
   <script src="services/radar-frames.js" defer></script>
+  <script src="data/wardrobe-catalog.js?v=2" defer></script>
+  <script src="services/outfit-engine.js?v=2" defer></script>
+  <script src="components/outfit-art.js?v=2" defer></script>
+  <script src="components/outfit.js?v=2" defer></script>
   <script src="components/next-rain.js" defer></script>
   <script src="components/rain-graph.js" defer></script>
   <script src="components/hourly.js" defer></script>
   <script src="components/insights.js" defer></script>
   <script src="components/outdoor-window.js" defer></script>
-  <script src="components/radar.js" defer></script>
-  <script src="script.js?v=6" defer></script>
+  <script src="components/radar.js?v=7" defer></script>
+  <script src="script.js?v=7" defer></script>
 
   <!-- Leaflet JS -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
@@ -1152,40 +1266,24 @@
         </div>
       </div>
 
-      <aside class="wardrobe-panel">
+      <aside class="wardrobe-panel" aria-label="Outfit of the day">
         <div>
-          <span class="panel-label">Outfit of the Day</span>
-          <div class="outfit-container">
-            <div class="outfit-item">
-              <span class="outfit-category">Top</span>
-              <p class="outfit-name" id="outfitTop">Checking database…</p>
-              <p class="outfit-desc" id="outfitTopDesc"></p>
+          <div class="outfit-head">
+            <div>
+              <span class="panel-label" id="outfit-label">Outfit of the day</span>
+              <h2 class="outfit-headline" id="outfit-headline">Checking the forecast…</h2>
+              <p class="outfit-stats" id="outfit-stats"></p>
             </div>
-            <div class="outfit-item">
-              <span class="outfit-category">Bottom</span>
-              <p class="outfit-name" id="outfitBottom">Checking database…</p>
-              <p class="outfit-desc" id="outfitBottomDesc"></p>
-            </div>
-            <div class="outfit-item">
-              <span class="outfit-category">Outerwear</span>
-              <p class="outfit-name" id="outfitOuterwear">Checking database…</p>
-              <p class="outfit-desc" id="outfitOuterwearDesc"></p>
-            </div>
-            <div class="outfit-item">
-              <span class="outfit-category">Footwear</span>
-              <p class="outfit-name" id="outfitFootwear">Checking database…</p>
-              <p class="outfit-desc" id="outfitFootwearDesc"></p>
-            </div>
-            <div class="outfit-item">
-              <span class="outfit-category">Accessory</span>
-              <p class="outfit-name" id="outfitAccessory">Checking database…</p>
-              <p class="outfit-desc" id="outfitAccessoryDesc"></p>
-            </div>
+            <button type="button" class="outfit-shuffle" id="outfit-shuffle" hidden>↻ Another look</button>
           </div>
+          <p class="outfit-look" id="outfit-look"></p>
+          <div class="outfit-grid" id="outfit-grid"></div>
+          <p class="outfit-skip" id="outfit-skip" hidden></p>
+          <ul class="outfit-tips" id="outfit-tips" hidden></ul>
 
           <!-- Rain wardrobe note (populated by JS) -->
           <div id="rain-wardrobe-note" class="rain-wardrobe-note" hidden>
-            <div class="rain-wardrobe-note-header">🌧 Rain Advisory</div>
+            <div class="rain-wardrobe-note-header">🌧 Rain in the next few hours</div>
             <p id="rain-wardrobe-text" style="margin:0"></p>
             <div id="rain-accessories" class="rain-accessories"></div>
           </div>
@@ -1247,7 +1345,7 @@
       <div class="section-header">
         <span class="section-icon">📡</span>
         <h2 class="section-title">Live Precipitation Radar</h2>
-        <span class="section-subtitle">Powered by RainViewer · OpenStreetMap</span>
+        <span class="section-subtitle">Last 2 hours · RainViewer · OpenStreetMap</span>
       </div>
 
       <div class="radar-map-wrap">
@@ -1272,8 +1370,7 @@
           </div>
           <div class="radar-time-labels">
             <div id="radar-time-labels-inner" style="position:relative;display:flex;justify-content:space-between;width:100%;">
-              <span class="radar-tl-label">Past</span>
-              <span class="radar-tl-label radar-tl-label--right">Forecast</span>
+              <span class="radar-tl-label">2 h ago</span>
             </div>
           </div>
         </div>
@@ -1281,21 +1378,27 @@
         <button class="radar-btn" id="radar-recentre-btn" type="button" title="Re-centre map">📍 Re-centre</button>
       </div>
 
-      <!-- Legend -->
+      <!-- Legend: RainViewer's free radar now only has one colour scheme ("Universal Blue") -->
       <div class="radar-legend">
         <span class="radar-legend-label">Intensity</span>
         <div class="radar-legend-scale">
           <span class="radar-legend-item">
-            <span class="radar-legend-dot" style="background:rgba(0,235,235,0.85)"></span>Light
+            <span class="radar-legend-dot" style="background:#cec087"></span>Drizzle
           </span>
           <span class="radar-legend-item">
-            <span class="radar-legend-dot" style="background:rgba(0,144,0,0.85)"></span>Moderate
+            <span class="radar-legend-dot" style="background:#00a3e0"></span>Light
           </span>
           <span class="radar-legend-item">
-            <span class="radar-legend-dot" style="background:rgba(255,165,0,0.85)"></span>Heavy
+            <span class="radar-legend-dot" style="background:#005588"></span>Moderate
           </span>
           <span class="radar-legend-item">
-            <span class="radar-legend-dot" style="background:rgba(220,20,20,0.85)"></span>Severe
+            <span class="radar-legend-dot" style="background:#ffaa00"></span>Heavy
+          </span>
+          <span class="radar-legend-item">
+            <span class="radar-legend-dot" style="background:#c10000"></span>Very heavy
+          </span>
+          <span class="radar-legend-item">
+            <span class="radar-legend-dot" style="background:#ff77ff"></span>Hail
           </span>
         </div>
       </div>

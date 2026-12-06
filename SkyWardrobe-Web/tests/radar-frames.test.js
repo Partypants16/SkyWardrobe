@@ -76,3 +76,16 @@ test("tileUrl: applies sensible defaults when options are omitted", () => {
   const url = RadarFrames.tileUrl("https://host", { path: "/p" });
   assert.equal(url, "https://host/p/256/{z}/{x}/{y}/2/1_1.png");
 });
+
+// ── RainViewer's 2026 free-API limits ────────────────────────────────────────
+test("MAX_NATIVE_ZOOM: radar tiles are only requested up to zoom 7 (zoom 8+ returns 'Zoom Level Not Supported')", () => {
+  assert.equal(RadarFrames.MAX_NATIVE_ZOOM, 7);
+});
+
+test("pastSpanLabel: says how far back the oldest frame goes", () => {
+  const now = 10_000;
+  assert.equal(RadarFrames.pastSpanLabel([{ time: now - 7200 }], now), "2 h ago");
+  assert.equal(RadarFrames.pastSpanLabel([{ time: now - 3000 }], now), "50 min ago");
+  assert.equal(RadarFrames.pastSpanLabel([], now), "Past");
+  assert.equal(RadarFrames.pastSpanLabel([{ time: now + 60 }], now), "Past");
+});

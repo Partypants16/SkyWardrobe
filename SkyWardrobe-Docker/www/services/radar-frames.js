@@ -8,6 +8,13 @@
  */
 const RadarFrames = (function () {
   /**
+   * RainViewer's free API serves radar tiles up to zoom 7 only (since
+   * January 2026). Higher zooms return a grey "Zoom Level Not Supported"
+   * image, so the map must stretch zoom-7 tiles past this level.
+   */
+  const MAX_NATIVE_ZOOM = 7;
+
+  /**
    * Combines RainViewer's `radar.past` and `radar.nowcast` arrays into one
    * chronologically-ordered list, each frame tagged with its type so the UI
    * can distinguish observed history from a forecast/nowcast frame.
@@ -53,7 +60,16 @@ const RadarFrames = (function () {
     return `${host}${frame.path}/${tileSize}/{z}/{x}/{y}/${colorScheme}/${options}.png`;
   }
 
-  return { buildFrameList, lastIndexOfType, defaultFrameIndex, nowMarkerPercent, tileUrl };
+  /** "2 h ago" / "90 min ago": how far back the oldest frame goes, for the timeline's left label. */
+  function pastSpanLabel(frames, nowSec) {
+    if (!Array.isArray(frames) || frames.length === 0) return "Past";
+    const mins = Math.round((nowSec - frames[0].time) / 60);
+    if (!Number.isFinite(mins) || mins <= 0) return "Past";
+    if (mins < 90) return `${mins} min ago`;
+    return `${Math.round(mins / 60)} h ago`;
+  }
+
+  return { MAX_NATIVE_ZOOM, buildFrameList, lastIndexOfType, defaultFrameIndex, nowMarkerPercent, tileUrl, pastSpanLabel };
 })();
 
 if (typeof window !== "undefined") window.RadarFrames = RadarFrames;

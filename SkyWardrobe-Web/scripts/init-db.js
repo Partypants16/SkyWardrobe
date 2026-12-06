@@ -4,7 +4,7 @@ console.log("Initializing SQLite wardrobe database...");
 
 initDatabase()
   .then(() => {
-    console.log("Wardrobe database initialized successfully (table: clothing_items created if not exists).");
+    console.log("Wardrobe database initialized successfully (table: wardrobe_items created if not exists).");
     db.close((err) => {
       if (err) {
         console.error("Error closing database:", err.message);

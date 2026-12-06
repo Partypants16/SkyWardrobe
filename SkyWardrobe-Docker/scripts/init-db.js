@@ -4,7 +4,7 @@ console.log("Initializing SQLite wardrobe database...");
 
 try {
   initDatabase();
-  console.log("Wardrobe database initialized successfully (table: clothing_items created if not exists).");
+  console.log("Wardrobe database initialized successfully (table: wardrobe_items created if not exists).");
   db.close();
   console.log("Database connection closed.");
   process.exit(0);

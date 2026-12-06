@@ -1,5 +1,6 @@
 const path = require("path");
 const Database = require("better-sqlite3");
+const Catalog = require("./www/data/wardrobe-catalog.js");
 
 const dbPath = process.env.DATABASE_PATH || path.join(__dirname, "wardrobe.db");
 const db = new Database(dbPath);
@@ -7,53 +8,51 @@ const db = new Database(dbPath);
 // Enable WAL mode for better concurrent read performance
 db.pragma("journal_mode = WAL");
 
-// Initialize DB schema
+// Each garment is one row; its full description (temperature band, rain and
+// wind ratings, style, colour, drawing) is kept as JSON so the catalogue can
+// grow without schema changes. The old `clothing_items` table from before
+// 2026-12 is left alone in existing databases but no longer used.
 function initDatabase() {
   db.exec(`
-    CREATE TABLE IF NOT EXISTS clothing_items (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      name TEXT NOT NULL,
+    CREATE TABLE IF NOT EXISTS wardrobe_items (
+      id       TEXT PRIMARY KEY,
       category TEXT NOT NULL CHECK (category IN ('top', 'bottom', 'outerwear', 'footwear', 'accessory')),
-      min_temp REAL,
-      max_temp REAL,
-      rain_suitable INTEGER DEFAULT 1 CHECK (rain_suitable IN (0, 1)),
-      rain_preferred INTEGER DEFAULT 0 CHECK (rain_preferred IN (0, 1)),
-      wind_suitable INTEGER DEFAULT 1 CHECK (wind_suitable IN (0, 1)),
-      wind_preferred INTEGER DEFAULT 0 CHECK (wind_preferred IN (0, 1)),
-      humidity_suitable INTEGER DEFAULT 1 CHECK (humidity_suitable IN (0, 1)),
-      description TEXT
+      data     TEXT NOT NULL
     )
   `);
+  return Promise.resolve();
 }
 
-function getRecommendedItem(category, temp, raining, windy, humid) {
-  const isRaining = raining ? 1 : 0;
-  const isWindy = windy ? 1 : 0;
-  const isHumid = humid ? 1 : 0;
+/**
+ * Makes sure the database holds the current catalogue. Re-seeds when the
+ * catalogue version (stored as SQLite's user_version) is older, or when forced.
+ */
+function ensureCatalog({ force = false } = {}) {
+  initDatabase();
+  const version = db.pragma("user_version", { simple: true });
+  if (!force && version >= Catalog.CATALOG_VERSION) return Promise.resolve(false);
 
-  const stmt = db.prepare(`
-    SELECT name, description 
-    FROM clothing_items
-    WHERE category = ?
-      AND (min_temp IS NULL OR min_temp <= ?)
-      AND (max_temp IS NULL OR max_temp >= ?)
-      AND (? = 0 OR rain_suitable = 1)
-      AND (? = 0 OR wind_suitable = 1)
-      AND (? = 0 OR humidity_suitable = 1)
-    ORDER BY 
-      (? * rain_preferred) DESC,
-      (? * wind_preferred) DESC,
-      RANDOM()
-    LIMIT 1
-  `);
+  const insert = db.prepare("INSERT INTO wardrobe_items (id, category, data) VALUES (?, ?, ?)");
+  db.transaction(() => {
+    db.prepare("DELETE FROM wardrobe_items").run();
+    for (const item of Catalog.items) insert.run(item.id, item.category, JSON.stringify(item));
+    db.pragma(`user_version = ${Number(Catalog.CATALOG_VERSION)}`);
+  })();
+  return Promise.resolve(true);
+}
 
-  const row = stmt.get(category, temp, temp, isRaining, isWindy, isHumid, isRaining, isWindy);
-  // Return a Promise to keep the same async interface used by logic.js
-  return Promise.resolve(row || null);
+let _ready = false;
+
+/** Every garment in the wardrobe, as catalogue objects. */
+function getAllItems() {
+  if (!_ready) { ensureCatalog(); _ready = true; }
+  const rows = db.prepare("SELECT data FROM wardrobe_items ORDER BY rowid").all();
+  return Promise.resolve(rows.map((r) => JSON.parse(r.data)));
 }
 
 module.exports = {
   initDatabase,
-  getRecommendedItem,
+  ensureCatalog,
+  getAllItems,
   db
 };

@@ -40,16 +40,7 @@ const elements = {
   cityId:                document.getElementById("cityId"),
   stationType:           document.getElementById("stationType"),
   base:                  document.getElementById("base"),
-  outfitTop:             document.getElementById("outfitTop"),
-  outfitTopDesc:         document.getElementById("outfitTopDesc"),
-  outfitBottom:          document.getElementById("outfitBottom"),
-  outfitBottomDesc:      document.getElementById("outfitBottomDesc"),
-  outfitOuterwear:       document.getElementById("outfitOuterwear"),
-  outfitOuterwearDesc:   document.getElementById("outfitOuterwearDesc"),
-  outfitFootwear:        document.getElementById("outfitFootwear"),
-  outfitFootwearDesc:    document.getElementById("outfitFootwearDesc"),
-  outfitAccessory:       document.getElementById("outfitAccessory"),
-  outfitAccessoryDesc:   document.getElementById("outfitAccessoryDesc"),
+  outfitShuffle:         document.getElementById("outfit-shuffle"),
   status:                document.getElementById("status"),
   lastUpdated:           document.getElementById("lastUpdated"),
   // Rain wardrobe
@@ -351,18 +342,9 @@ function renderDashboard() {
   elements.stationType.textContent   = weather.sys?.type ?? "--";
   elements.base.textContent          = weather.base || "--";
 
-  // Outfit items
-  const outfit = weather.outfit || {};
-  const renderItem = (cat, nameEl, descEl) => {
-    const item = outfit[cat] || {};
-    nameEl.textContent = item.name || `No suitable ${cat}`;
-    descEl.textContent = item.description || "Populate database with matching items.";
-  };
-  renderItem("top",       elements.outfitTop,      elements.outfitTopDesc);
-  renderItem("bottom",    elements.outfitBottom,    elements.outfitBottomDesc);
-  renderItem("outerwear", elements.outfitOuterwear, elements.outfitOuterwearDesc);
-  renderItem("footwear",  elements.outfitFootwear,  elements.outfitFootwearDesc);
-  renderItem("accessory", elements.outfitAccessory, elements.outfitAccessoryDesc);
+  // Outfit: the server's plan first (look 1); the page re-plans once the
+  // forecast is in, and for "Another look".
+  if (!renderOutfitLocally()) window.OutfitComponent?.render(weather.outfit);
 
   if (iconUrl) {
     elements.weatherIcon.src    = iconUrl;
@@ -384,6 +366,33 @@ function renderDashboard() {
   }
 }
 
+// ── Outfit ────────────────────────────────────────────────────────────────────
+// The same OutfitEngine runs on the server (for /weather) and here. The day
+// and look number seed its choices, so look 1 here matches the server's.
+let _outfitLook = 0;
+
+function renderOutfitLocally() {
+  const engine  = window.OutfitEngine;
+  const catalog = window.WardrobeCatalog;
+  const weather = dashboardState.weather;
+  if (!engine || !catalog || !weather) return false;
+  const plan = engine.planOutfit({
+    items:    catalog.items,
+    current:  weather,
+    forecast: dashboardState.forecast,
+    look:     _outfitLook
+  });
+  if (!plan) return false;
+  window.OutfitComponent?.render(plan);
+  if (elements.outfitShuffle) elements.outfitShuffle.hidden = false;
+  return true;
+}
+
+elements.outfitShuffle?.addEventListener("click", () => {
+  _outfitLook += 1;
+  renderOutfitLocally();
+});
+
 // ── Rain feature rendering ────────────────────────────────────────────────────
 let _radarInitialized = false;
 let _graphInitialized = false;
@@ -398,6 +407,9 @@ function renderRainFeatures(forecast, currentWeather) {
   const list = forecast.list;
   const tz   = forecast.city?.timezone || currentWeather?.timezone || 0;
   const RS   = window.RainService;
+
+  // Now that the forecast is in, plan the whole day's outfit.
+  renderOutfitLocally();
 
   // ── Next rain card ────────────────────────────────────────────────────────
   const nextRain    = RS.findNextRainEvent(list);
@@ -515,12 +527,8 @@ function renderError(message) {
   elements.stationType.textContent   = "--";
   elements.base.textContent          = "--";
 
-  const clearItem = (n, d) => { n.textContent = "--"; d.textContent = ""; };
-  clearItem(elements.outfitTop,      elements.outfitTopDesc);
-  clearItem(elements.outfitBottom,   elements.outfitBottomDesc);
-  clearItem(elements.outfitOuterwear,elements.outfitOuterwearDesc);
-  clearItem(elements.outfitFootwear, elements.outfitFootwearDesc);
-  clearItem(elements.outfitAccessory,elements.outfitAccessoryDesc);
+  window.OutfitComponent?.setMessage("No outfit without the weather. Try Refresh.");
+  if (elements.outfitShuffle) elements.outfitShuffle.hidden = true;
   elements.weatherIcon.hidden = true;
 
   if (elements.rainWardrobeNote) elements.rainWardrobeNote.hidden = true;
@@ -644,6 +652,7 @@ function hideSearchResults() {
 
 async function selectLocation(lat, lon, name) {
   dashboardState.location = { lat, lon, name, usingGPS: false };
+  dashboardState.forecast = null; // the old place's forecast must not plan the new place's outfit
   if (elements.citySearch) elements.citySearch.value = name || "";
   hideSearchResults();
   if (elements.gpsButton) elements.gpsButton.classList.remove("gps-active");
@@ -664,6 +673,7 @@ function requestGPSLocation() {
       const lat  = position.coords.latitude;
       const lon  = position.coords.longitude;
       dashboardState.location = { lat, lon, name: null, usingGPS: true };
+      dashboardState.forecast = null;
       elements.gpsButton.textContent = "📍";
       elements.gpsButton.classList.add("gps-active");
       if (elements.citySearch) elements.citySearch.value = "";

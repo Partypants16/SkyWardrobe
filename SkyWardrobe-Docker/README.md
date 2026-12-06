@@ -7,7 +7,7 @@ This directory contains the production-ready Docker container setup for **SkyWar
 ## Features
 
 - **Isolated & Standalone**: Packages the Node.js/Express backend, SQLite database, and frontend dashboard into a self-contained Debian Slim container.
-- **Automated Database Setup**: Checks on startup and automatically initializes and seeds the SQLite wardrobe database (`wardrobe.db`) if it doesn't already exist.
+- **Automated Database Setup**: On startup the wardrobe database (`wardrobe.db`) is created if missing, and re-seeded from `www/data/wardrobe-catalog.js` whenever the catalogue's version goes up, so a redeploy is all a wardrobe change needs.
 - **Dynamic Client Configuration**: Rebuilds the frontend configuration (`www/config.js`) on startup using container environment variables (`OPENWEATHER_CITY`, `SKYWARDROBE_API_BASE_URL`).
 - **Security-Hardened**: Executes under a non-root `node` user.
 - **Built-in Healthchecks**: Probes the native `/health` endpoint to monitor container health.
@@ -135,7 +135,7 @@ SkyWardrobe-Docker/
 ├── scripts/
 │   ├── build-www.js            # Client configuration compiler
 │   ├── init-db.js              # Database table initializer
-│   └── seed-fashiongen.js      # FashionGen-style wardrobe seeder
+│   └── seed-fashiongen.js      # Re-seeds the wardrobe from the catalogue
 ├── tests/                      # Automated test suite
 └── www/                        # Frontend UI and radar assets
 ```
